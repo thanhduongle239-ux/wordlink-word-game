@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WORDLINK — the category chain game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+    background: #171226 radial-gradient(1000px 600px at 50% -10%, #3b2a6b 0%, #171226 60%);
+    color: #f5f1ff; min-height: 100vh;
+  }
+  #app { max-width: 860px; margin: 0 auto; padding: 20px 18px 40px; }
+  .hidden { display: none !important; }
+  .logo { font-size: 64px; font-weight: 900; letter-spacing: 2px; text-align: center; line-height: 1; }
+  .logo .link { color: #ffd23f; }
+  .logo .word { color: #7df9c8; }
+  .tag { text-align: center; font-size: 19px; color: #cfc4f5; margin: 8px 0 18px; }
+  .howto {
+    background: #241b45; border: 2px solid #4a3a86; border-radius: 16px;
+    padding: 18px 20px; margin-bottom: 16px;
+  }
+  .howto h2 { font-size: 20px; color: #ffd23f; letter-spacing: 1px; margin-bottom: 10px; }
+  .howto ol { margin-left: 22px; font-size: 17px; line-height: 1.65; }
+  .howto ol b { color: #7df9c8; }
+  .example {
+    margin-top: 12px; background: #171226; border-radius: 10px; padding: 10px 12px;
+    font-size: 16px; line-height: 1.6;
+  }
+  .example .w { display: inline-block; background: #ffd23f; color: #171226; font-weight: 800;
+    border-radius: 6px; padding: 1px 8px; margin: 1px 2px; }
+  .example .arr { color: #8f83c2; font-weight: 800; }
+  .cats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 18px; }
+  .chip {
+    background: #2c2158; border: 1.5px solid #5b4a9e; border-radius: 999px;
+    padding: 6px 14px; font-size: 15px; font-weight: 700;
+  }
+  .btn {
+    display: block; width: 100%; border: 0; cursor: pointer; border-radius: 14px;
+    background: #ffd23f; color: #171226; font-size: 24px; font-weight: 900;
+    padding: 16px; letter-spacing: 1px; font-family: inherit;
+  }
+  .btn:hover { background: #ffe066; }
+  .btn:active { transform: translateY(2px); }
+  .best { text-align: center; margin-top: 12px; font-size: 17px; color: #cfc4f5; }
+  .best b { color: #ffd23f; }
+  .keys { text-align: center; margin-top: 6px; font-size: 14px; color: #8f83c2; }
+  .footer { text-align: center; margin-top: 22px; font-size: 13px; color: #6f639f; }
+
+  /* ---- play screen ---- */
+  .hud { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .hud .stat { background: #241b45; border: 2px solid #4a3a86; border-radius: 12px; padding: 8px 14px; text-align: center; min-width: 110px; }
+  .hud .stat .lbl { font-size: 12px; letter-spacing: 1px; color: #9d8fd0; }
+  .hud .stat .val { font-size: 26px; font-weight: 900; }
+  .hud .stat.score .val { color: #ffd23f; }
+  .hud .stat.combo .val { color: #7df9c8; }
+  .lives { font-size: 26px; letter-spacing: 3px; }
+  .cat-banner {
+    text-align: center; border-radius: 14px; padding: 12px; margin-bottom: 12px;
+    background: linear-gradient(90deg, #0f7a4d, #0e9f6e); border: 2px solid #35d99a;
+  }
+  .cat-banner .lbl { font-size: 13px; letter-spacing: 2px; color: #d8ffe9; }
+  .cat-banner .name { font-size: 30px; font-weight: 900; }
+  .cat-banner .sub { font-size: 14px; color: #d8ffe9; }
+  .timer-wrap { background: #241b45; border-radius: 999px; height: 22px; overflow: hidden; position: relative; margin-bottom: 12px; border: 2px solid #4a3a86; }
+  .timer-fill { height: 100%; background: #35d99a; width: 100%; transition: width .1s linear; }
+  .timer-fill.low { background: #ff5d5d; }
+  .timer-text { position: absolute; inset: 0; text-align: center; font-size: 13px; font-weight: 800; line-height: 18px; color: #fff; text-shadow: 0 1px 2px #000; }
+  .lastword { text-align: center; font-size: 18px; margin-bottom: 12px; color: #cfc4f5; }
+  .lastword b { color: #fff; font-size: 24px; }
+  .lastword .need { color: #ffd23f; font-weight: 900; font-size: 26px; }
+  #word-form { display: flex; gap: 10px; margin-bottom: 10px; }
+  #word-input {
+    flex: 1; font-size: 26px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;
+    padding: 12px 16px; border-radius: 12px; border: 3px solid #5b4a9e; background: #fff; color: #171226;
+    font-family: inherit; outline: none; min-width: 0;
+  }
+  #word-input:focus { border-color: #ffd23f; }
+  #word-form button {
+    border: 0; cursor: pointer; border-radius: 12px; background: #ffd23f; color: #171226;
+    font-size: 20px; font-weight: 900; padding: 0 22px; font-family: inherit;
+  }
+  #word-form button:hover { background: #ffe066; }
+  .actions { display: flex; gap: 10px; margin-bottom: 12px; }
+  .actions button {
+    flex: 1; border: 2px solid #5b4a9e; background: #2c2158; color: #f5f1ff; cursor: pointer;
+    border-radius: 10px; padding: 10px 6px; font-size: 16px; font-weight: 700; font-family: inherit;
+  }
+  .actions button:hover { border-color: #ffd23f; }
+  .actions button:disabled { opacity: .4; cursor: default; }
+  #feedback { min-height: 30px; text-align: center; font-size: 19px; font-weight: 800; margin-bottom: 8px; }
+  #feedback.good { color: #7df9c8; }
+  #feedback.bad { color: #ff8a8a; }
+  #feedback.info { color: #ffd23f; }
+  .chain { background: #241b45; border: 2px solid #4a3a86; border-radius: 14px; padding: 14px 16px; }
+  .chain h3 { font-size: 15px; letter-spacing: 2px; color: #9d8fd0; margin-bottom: 10px; }
+  #chain-list { list-style: none; max-height: 260px; overflow-y: auto; }
+  #chain-list li {
+    display: flex; align-items: center; gap: 10px; padding: 7px 4px;
+    border-bottom: 1px solid #3a2c68; font-size: 18px;
+  }
+  #chain-list li:last-child { border-bottom: 0; }
+  #chain-list .num { color: #8f83c2; font-size: 14px; width: 26px; }
+  #chain-list .wd { font-weight: 900; letter-spacing: 1px; }
+  #chain-list .pts { margin-left: auto; color: #ffd23f; font-weight: 800; font-size: 15px; }
+  #chain-list .empty { color: #8f83c2; font-size: 16px; }
+
+  /* ---- game over ---- */
+  .over-title { font-size: 52px; font-weight: 900; text-align: center; color: #ff8a8a; line-height: 1.1; }
+  .over-sub { text-align: center; font-size: 18px; color: #cfc4f5; margin: 8px 0 18px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .stats .stat { background: #241b45; border: 2px solid #4a3a86; border-radius: 12px; padding: 14px; text-align: center; }
+  .stats .stat .lbl { font-size: 13px; letter-spacing: 1px; color: #9d8fd0; }
+  .stats .stat .val { font-size: 30px; font-weight: 900; color: #ffd23f; }
+  .newbest { text-align: center; font-size: 20px; font-weight: 900; color: #7df9c8; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ START ============ -->
+  <section id="screen-start" class="screen">
+    <div class="logo"><span class="link">🔗</span> <span class="word">WORD</span><span class="link">LINK</span></div>
+    <p class="tag">Chain words. Switch categories. Beat the clock.</p>
+    <div class="howto">
+      <h2>HOW TO PLAY</h2>
+      <ol>
+        <li>Type a word that belongs to the <b>current category</b>.</li>
+        <li>Every next word must start with the <b>last letter</b> of the word before it.</li>
+        <li><b>No repeats.</b> The category changes every <b>3 links</b>.</li>
+        <li>You get <b>15 seconds</b> per word and <b>3 lives</b>. A wrong word or a timeout costs a life.</li>
+        <li>Longer words and hot streaks score more. <b>HINT</b> costs 10 points, <b>SKIP</b> changes the letter (3 per game).</li>
+      </ol>
+      <div class="example">Example chain — ANIMALS:<br>
+        <span class="w">LION</span><span class="arr"> → </span><span class="w">NEWT</span><span class="arr"> → </span><span class="w">TIGER</span><span class="arr"> → </span><span class="w">RAT</span><span class="arr"> → </span><span class="w">TAPIR</span>
+      </div>
+    </div>
+    <div class="cats" id="cat-chips"></div>
+    <button class="btn" id="btn-start">▶&nbsp; START PLAYING</button>
+    <p class="best">Best score: <b id="best-start">0</b></p>
+    <p class="keys">Enter = submit &nbsp;·&nbsp; H = hint &nbsp;·&nbsp; S = skip &nbsp;·&nbsp; M = sound on/off</p>
+    <p class="footer">WORDLINK — an original word game. No ads, no accounts, no network. Best played in desktop Chrome.</p>
+  </section>
+
+  <!-- ============ PLAY ============ -->
+  <section id="screen-play" class="screen hidden">
+    <div class="hud">
+      <div class="stat score"><div class="lbl">SCORE</div><div class="val" id="hud-score">0</div></div>
+      <div class="stat combo"><div class="lbl">STREAK</div><div class="val" id="hud-combo">×1</div></div>
+      <div class="lives" id="hud-lives">♥♥♥</div>
+    </div>
+    <div class="cat-banner" id="cat-banner">
+      <div class="lbl">CATEGORY — CHANGES IN <span id="cat-countdown">3</span> LINKS</div>
+      <div class="name" id="cat-name">ANIMALS</div>
+      <div class="sub" id="cat-sub">Name an animal</div>
+    </div>
+    <div class="timer-wrap"><div class="timer-fill" id="timer-fill"></div><div class="timer-text" id="timer-text">15s</div></div>
+    <div class="lastword" id="lastword">Type any <b>ANIMALS</b> word to start the chain!</div>
+    <form id="word-form" autocomplete="off">
+      <input id="word-input" maxlength="24" placeholder="Type a word…" autofocus>
+      <button type="submit">LINK IT ➜</button>
+    </form>
+    <div class="actions">
+      <button type="button" id="btn-hint">💡 HINT (−10 pts)</button>
+      <button type="button" id="btn-skip">⏭ SKIP (<span id="skips-left">3</span>)</button>
+      <button type="button" id="btn-sound">🔊 SOUND</button>
+    </div>
+    <div id="feedback"></div>
+    <div class="chain">
+      <h3>YOUR CHAIN — <span id="chain-count">0</span> WORDS</h3>
+      <ol id="chain-list"><li class="empty">No words yet — start the chain!</li></ol>
+    </div>
+  </section>
+
+  <!-- ============ GAME OVER ============ -->
+  <section id="screen-over" class="screen hidden">
+    <div class="over-title">CHAIN BROKEN!</div>
+    <p class="over-sub" id="over-reason">Out of lives — the chain ends here.</p>
+    <div class="newbest hidden" id="newbest">🏆 NEW BEST SCORE!</div>
+    <div class="stats">
+      <div class="stat"><div class="lbl">FINAL SCORE</div><div class="val" id="stat-score">0</div></div>
+      <div class="stat"><div class="lbl">WORDS LINKED</div><div class="val" id="stat-words">0</div></div>
+      <div class="stat"><div class="lbl">LONGEST WORD</div><div class="val" id="stat-longest" style="font-size:20px">—</div></div>
+      <div class="stat"><div class="lbl">BEST STREAK</div><div class="val" id="stat-streak">×1</div></div>
+    </div>
+    <button class="btn" id="btn-again">↻&nbsp; PLAY AGAIN</button>
+    <p class="best">Best score: <b id="best-over">0</b></p>
+  </section>
+
+</div>
+<script>
+"use strict";
+/* WORDLINK — a category chain word game.
+   Twist: every word must BOTH start with the last letter of the previous
+   word AND belong to the current category, and the category changes every
+   3 links. That is the whole game: one clear rule, one shifting target. */
+
+const TIME_PER_WORD = 15;      // seconds
+const LINKS_PER_CATEGORY = 3;  // category changes after this many links
+const START_LIVES = 3;
+const START_SKIPS = 3;
+const HINT_COST = 10;
+
+const $ = (id) => document.getElementById(id);
+const screens = { start: $("screen-start"), play: $("screen-play"), over: $("screen-over") };
+function show(name) {
+  for (const k of Object.keys(screens)) screens[k].classList.toggle("hidden", k !== name);
+}
+function norm(w) { return (w || "").trim().toLowerCase(); }
+function upper(w) { return (w || "").toUpperCase(); }
+function randOf(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+const state = {
+  screen: "start",
+  catKey: "animals",
+  chain: [],            // {word, pts}
+  used: new Set(),
+  score: 0,
+  combo: 0,             // consecutive correct words
+  bestCombo: 0,
+  lives: START_LIVES,
+  skipsLeft: START_SKIPS,
+  linksInCat: 0,
+  timeLeft: TIME_PER_WORD,
+  timerId: null,
+  muted: false,
+  best: 0,
+};
+try { state.best = Number(localStorage.getItem("wordlink-best") || 0) || 0; } catch (e) { state.best = 0; }
+
+/* ---------- sound: tiny WebAudio bleeps, no files ---------- */
+let audioCtx = null;
+function beep(freq, dur, type, when) {
+  if (state.muted) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime + (when || 0);
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  } catch (e) { /* sound is decoration; never break the game */ }
+}
+const sfx = {
+  good() { beep(660, 0.12, "sine"); beep(880, 0.18, "sine", 0.09); },
+  bad() { beep(160, 0.25, "sawtooth"); },
+  tick() { beep(1050, 0.05, "square"); },
+  category() { beep(523, 0.12, "sine"); beep(659, 0.12, "sine", 0.1); beep(784, 0.2, "sine", 0.2); },
+  over() { beep(392, 0.2, "sine"); beep(311, 0.2, "sine", 0.18); beep(233, 0.4, "sine", 0.36); },
+};
+
+/* ---------- word helpers ---------- */
+function requiredLetter() {
+  if (state.chain.length === 0) return null;
+  return state.chain[state.chain.length - 1].word.slice(-1);
+}
+function catWords(key) { return CATEGORIES[key].words; }
+function validWords(letter, key) {
+  const list = catWords(key || state.catKey);
+  return list.filter((w) => (!letter || w[0] === letter) && !state.used.has(w));
+}
+function multiplier() { return 1 + Math.floor(state.combo / 5); }
+
+/* ---------- feedback ---------- */
+function say(msg, kind) {
+  const el = $("feedback");
+  el.textContent = msg;
+  el.className = kind || "";
+}
+
+/* ---------- rendering ---------- */
+function renderHud() {
+  $("hud-score").textContent = state.score;
+  $("hud-combo").textContent = "×" + multiplier();
+  $("hud-lives").textContent = "♥".repeat(state.lives) + "♡".repeat(Math.max(0, START_LIVES - state.lives));
+  $("skips-left").textContent = state.skipsLeft;
+  $("btn-skip").disabled = state.skipsLeft <= 0;
+  $("chain-count").textContent = state.chain.length;
+}
+function renderCategory() {
+  const c = CATEGORIES[state.catKey];
+  $("cat-name").textContent = c.icon + " " + c.label;
+  $("cat-sub").textContent = c.prompt;
+  $("cat-countdown").textContent = LINKS_PER_CATEGORY - state.linksInCat;
+}
+function renderLastWord() {
+  const el = $("lastword");
+  if (state.chain.length === 0) {
+    el.innerHTML = "Type any <b>" + CATEGORIES[state.catKey].label + "</b> word to start the chain!";
+  } else {
+    const last = upper(state.chain[state.chain.length - 1].word);
+    const need = upper(requiredLetter());
+    el.innerHTML = "Last word: <b>" + last + "</b> — your word must start with <span class='need'>" + need + "</span>";
+  }
+}
+function renderChain() {
+  const ol = $("chain-list");
+  ol.innerHTML = "";
+  if (state.chain.length === 0) {
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.textContent = "No words yet — start the chain!";
+    ol.appendChild(li);
+    return;
+  }
+  state.chain.forEach((entry, i) => {
+    const li = document.createElement("li");
+    const num = document.createElement("span"); num.className = "num"; num.textContent = "#" + (i + 1);
+    const wd = document.createElement("span"); wd.className = "wd"; wd.textContent = upper(entry.word);
+    const pts = document.createElement("span"); pts.className = "pts"; pts.textContent = "+" + entry.pts;
+    li.append(num, wd, pts);
+    ol.appendChild(li);
+  });
+  ol.scrollTop = ol.scrollHeight;
+}
+function renderTimer() {
+  const pct = Math.max(0, (state.timeLeft / TIME_PER_WORD) * 100);
+  const fill = $("timer-fill");
+  fill.style.width = pct + "%";
+  fill.classList.toggle("low", state.timeLeft <= 5);
+  $("timer-text").textContent = Math.ceil(state.timeLeft) + "s";
+}
+function renderAll() { renderHud(); renderCategory(); renderLastWord(); renderChain(); renderTimer(); }
+
+/* ---------- timer ---------- */
+function stopTimer() { if (state.timerId !== null) { clearInterval(state.timerId); state.timerId = null; } }
+function startTimer() {
+  stopTimer();
+  state.timeLeft = TIME_PER_WORD;
+  renderTimer();
+  let lastWhole = TIME_PER_WORD;
+  state.timerId = setInterval(() => {
+    state.timeLeft = Math.max(0, state.timeLeft - 0.1);
+    const whole = Math.ceil(state.timeLeft);
+    if (whole !== lastWhole) { lastWhole = whole; if (whole <= 5 && whole > 0) sfx.tick(); }
+    renderTimer();
+    if (state.timeLeft <= 0) onTimeout();
+  }, 100);
+}
+
+/* ---------- game flow ---------- */
+function pickCategory(exceptKey) {
+  const keys = Object.keys(CATEGORIES).filter((k) => k !== exceptKey);
+  return randOf(keys);
+}
+function changeCategory(reason) {
+  state.catKey = pickCategory(state.catKey);
+  state.linksInCat = 0;
+  renderCategory();
+  sfx.category();
+  if (reason) say(reason, "info");
+}
+function ensurePlayable() {
+  // If no word in the current category starts with the required letter,
+  // the player is stuck through no fault of their own: shift category.
+  const letter = effectiveRequiredLetter();
+  if (letter && validWords(letter).length === 0) {
+    const old = CATEGORIES[state.catKey].label;
+    changeCategory("No " + old + " word starts with " + upper(letter) + " — new category!");
+    return false;
+  }
+  return true;
+}
+function loseLife(reason) {
+  state.lives -= 1;
+  state.combo = 0;
+  sfx.bad();
+  say(reason, "bad");
+  renderHud();
+  if (state.lives <= 0) { endGame(reason); return; }
+  startTimer();
+}
+function onTimeout() {
+  stopTimer();
+  loseLife("⏰ Time's up! A life is gone — the letter stays " + upper(effectiveRequiredLetter()) + ".");
+}
+function acceptWord(word) {
+  state.skipLetter = null; // a skip applies to one word only
+  const mult = multiplier();
+  const pts = word.length * 10 * mult;
+  state.chain.push({ word, pts });
+  state.used.add(word);
+  state.score += pts;
+  state.combo += 1;
+  state.bestCombo = Math.max(state.bestCombo, state.combo);
+  state.linksInCat += 1;
+  sfx.good();
+  say("Nice! " + upper(word) + " +" + pts + (mult > 1 ? "  (streak ×" + mult + ")" : ""), "good");
+  renderAll();
+  if (state.linksInCat >= LINKS_PER_CATEGORY) {
+    changeCategory("🎉 Category complete — new category: " + CATEGORIES[state.catKey].label + "!");
+  }
+  ensurePlayable();
+  startTimer();
+}
+function submitWord(raw) {
+  const word = norm(raw);
+  if (state.screen !== "play") return;
+  if (!word) { say("Type a word first!", "bad"); return; }
+  if (!/^[a-z]+$/.test(word)) { say("Letters only — no spaces or numbers.", "bad"); sfx.bad(); return; }
+  if (state.used.has(word)) { loseLife("🔁 " + upper(word) + " was already used — try another!"); return; }
+  const need = effectiveRequiredLetter();
+  if (need && word[0] !== need) { loseLife("↩ " + upper(word) + " must start with " + upper(need) + "."); return; }
+  if (!catWords(state.catKey).includes(word)) {
+    loseLife("❌ " + upper(word) + " is not in " + CATEGORIES[state.catKey].label + " — try again!");
+    return;
+  }
+  acceptWord(word);
+}
+function useHint() {
+  if (state.screen !== "play") return;
+  const options = validWords(effectiveRequiredLetter());
+  if (options.length === 0) { say("No hint available — use SKIP!", "bad"); return; }
+  const hint = randOf(options);
+  state.score = Math.max(0, state.score - HINT_COST);
+  renderHud();
+  const input = $("word-input");
+  input.value = hint;
+  input.focus();
+  say("💡 Hint: " + upper(hint) + " (−" + HINT_COST + " pts) — press Enter to play it.", "info");
+  sfx.tick();
+}
+function useSkip() {
+  if (state.screen !== "play" || state.skipsLeft <= 0) return;
+  if (state.chain.length === 0) { say("Play your first word first — there is no letter to skip yet!", "bad"); return; }
+  const need = requiredLetter();
+  const letters = "abcdefghijklmnopqrstuvwxyz".split("").filter((l) => l !== need && validWords(l).length > 0);
+  state.skipsLeft -= 1;
+  if (letters.length === 0) {
+    changeCategory("⏭ Skipped — new category: " + CATEGORIES[state.catKey].label + "!");
+  } else {
+    // A skip changes the required letter by rewriting the chain's tail:
+    // we keep the chain but allow any word starting with the new letter.
+    const newLetter = randOf(letters);
+    state.skipLetter = newLetter;
+    say("⏭ Skipped! Your next word must start with " + upper(newLetter) + ".", "info");
+    renderLastWordSkip(newLetter);
+  }
+  renderHud();
+  startTimer();
+}
+function renderLastWordSkip(newLetter) {
+  const el = $("lastword");
+  const last = state.chain.length ? upper(state.chain[state.chain.length - 1].word) : null;
+  el.innerHTML = last
+    ? "Last word: <b>" + last + "</b> — SKIPPED! Next word must start with <span class='need'>" + upper(newLetter) + "</span>"
+    : "Next word must start with <span class='need'>" + upper(newLetter) + "</span>";
+}
+function effectiveRequiredLetter() {
+  return state.skipLetter || requiredLetter();
+}
+function startGame() {
+  stopTimer();
+  state.screen = "play";
+  state.catKey = pickCategory(null);
+  state.chain = [];
+  state.used = new Set();
+  state.score = 0;
+  state.combo = 0;
+  state.bestCombo = 0;
+  state.lives = START_LIVES;
+  state.skipsLeft = START_SKIPS;
+  state.linksInCat = 0;
+  state.skipLetter = null;
+  show("play");
+  say("Good luck! Type a " + CATEGORIES[state.catKey].label + " word to start.", "info");
+  renderAll();
+  $("word-input").value = "";
+  $("word-input").focus();
+  startTimer();
+}
+function endGame(reason) {
+  stopTimer();
+  state.screen = "over";
+  sfx.over();
+  const longest = state.chain.reduce((a, e) => (e.word.length > a.length ? e.word : a), "");
+  $("over-reason").textContent = reason || "Out of lives — the chain ends here.";
+  $("stat-score").textContent = state.score;
+  $("stat-words").textContent = state.chain.length;
+  $("stat-longest").textContent = longest ? upper(longest) : "—";
+  $("stat-streak").textContent = "×" + Math.max(1, 1 + Math.floor(state.bestCombo / 5));
+  let isNewBest = false;
+  if (state.score > state.best) {
+    state.best = state.score;
+    isNewBest = true;
+    try { localStorage.setItem("wordlink-best", String(state.best)); } catch (e) {}
+  }
+  $("newbest").classList.toggle("hidden", !isNewBest);
+  $("best-over").textContent = state.best;
+  show("over");
+}
+
+/* ---------- wiring ---------- */
+$("btn-start").addEventListener("click", () => { ensureAudio(); startGame(); });
+$("btn-again").addEventListener("click", () => { startGame(); });
+$("word-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  ensureAudio();
+  submitWord($("word-input").value);
+  $("word-input").value = "";
+  $("word-input").focus();
+});
+$("btn-hint").addEventListener("click", () => { ensureAudio(); useHint(); });
+$("btn-skip").addEventListener("click", () => { ensureAudio(); useSkip(); });
+$("btn-sound").addEventListener("click", () => {
+  state.muted = !state.muted;
+  $("btn-sound").textContent = state.muted ? "🔇 MUTED" : "🔊 SOUND";
+});
+document.addEventListener("keydown", (e) => {
+  if (state.screen !== "play") return;
+  if (e.key === "h" || e.key === "H") { useHint(); }
+  else if (e.key === "s" || e.key === "S") { useSkip(); }
+  else if (e.key === "m" || e.key === "M") { $("btn-sound").click(); }
+});
+function ensureAudio() {
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === "suspended") audioCtx.resume(); } catch (e) {}
+}
+
+/* ---------- word lists: single words, a-z only, no spaces ---------- */
+const CATEGORIES = {
+  animals: { icon: "🐾", label: "ANIMALS", prompt: "Name an animal", words: [
+    "alligator","alpaca","ant","anteater","ape","armadillo","badger","bat","bear","beaver","beetle","bison","bobcat","buffalo","bull","butterfly","camel","canary","cat","caterpillar","chameleon","cheetah","chicken","chimpanzee","chipmunk","cobra","cockatoo","cockroach","condor","cougar","cow","coyote","crab","crane","cricket","crocodile","crow","cuckoo","deer","dog","dolphin","donkey","dove","dragonfly","duck","eagle","eel","elephant","elk","emu","falcon","ferret","finch","firefly","fish","flamingo","fox","frog","gazelle","gerbil","giraffe","goat","goose","gorilla","grasshopper","hamster","hare","hawk","hedgehog","heron","herring","hippopotamus","horse","hummingbird","hyena","iguana","jaguar","jellyfish","kangaroo","koala","ladybug","leopard","lion","lizard","llama","lobster","lynx","magpie","mammoth","manatee","mandrill","mantis","marmot","meerkat","mink","mole","mongoose","monkey","moose","mosquito","moth","mouse","mule","narwhal","newt","nightingale","ocelot","octopus","opossum","ostrich","otter","owl","ox","oyster","panda","panther","parrot","peacock","pelican","penguin","pig","pigeon","platypus","porcupine","possum","puffin","puma","python","quail","rabbit","raccoon","rat","rattlesnake","raven","reindeer","rhinoceros","robin","salmon","scorpion","seagull","seahorse","seal","shark","sheep","shrew","shrimp","skunk","sloth","snail","snake","sparrow","spider","squirrel","starfish","stork","swan","tapir","tarantula","termite","tiger","toad","tortoise","toucan","turkey","turtle","urchin","vulture","walrus","wasp","weasel","whale","wolf","wombat","woodpecker","worm","xerus","yak","zebra",
+  ]},
+  food: { icon: "🍔", label: "FOOD & DRINK", prompt: "Name something to eat or drink", words: [
+    "almond","anchovy","apple","apricot","artichoke","asparagus","avocado","bacon","bagel","baguette","banana","basil","bean","beef","beer","beetroot","biscuit","blackberry","blueberry","bread","broccoli","brownie","burger","butter","cabbage","cake","candy","cantaloupe","caramel","carrot","cashew","celery","cereal","cheese","cherry","chestnut","chicken","chickpea","chili","chocolate","chutney","cinnamon","clam","cocoa","coconut","coffee","cookie","corn","crab","cracker","cranberry","cream","croissant","cucumber","cupcake","curry","custard","date","donut","dumpling","durian","eel","egg","eggplant","espresso","falafel","fennel","fig","fish","flan","garlic","ginger","grape","grapefruit","gravy","guava","ham","hamburger","hazelnut","honey","hummus","icecream","jam","jelly","juice","kale","kebab","ketchup","kiwi","lamb","lasagna","latte","leek","lemon","lemonade","lentil","lettuce","licorice","lime","linguine","lobster","lychee","macaroni","mango","maple","margarine","marmalade","marshmallow","mayonnaise","meatball","melon","meringue","milk","milkshake","mint","muffin","mushroom","mussel","mustard","nachos","nectarine","noodle","nutmeg","nuts","oat","oatmeal","olive","omelette","onion","orange","oregano","oyster","pancake","papaya","parmesan","parsley","parsnip","pasta","pastry","peach","peanut","pear","peas","pecan","pepper","pepperoni","pickle","pie","pineapple","pistachio","pizza","plum","popcorn","pork","porridge","potato","prawn","pretzel","prune","pudding","pumpkin","quiche","quinoa","radish","raisin","raspberry","ravioli","relish","rhubarb","rice","risotto","rosemary","rum","rye","salad","salmon","salsa","salt","sandwich","sardine","sauce","sausage","scallop","scone","seaweed","sesame","shallot","shrimp","sirloin","smoothie","soda","soup","soy","spaghetti","spinach","squash","steak","stew","strawberry","strudel","sugar","sushi","syrup","taco","tamarind","tangerine","tapioca","tarragon","tea","thyme","toast","toffee","tofu","tomato","tonic","tortilla","truffle","tuna","turkey","turmeric","turnip","udon","vanilla","veal","venison","vinegar","vodka","waffle","walnut","wasabi","watermelon","wheat","whiskey","wine","xigua","yam","yeast","yogurt","zucchini",
+  ]},
+  places: { icon: "🌍", label: "COUNTRIES & CITIES", prompt: "Name a country or a city", words: [
+    "afghanistan","albania","algeria","amsterdam","andorra","angola","antarctica","argentina","armenia","athens","atlanta","australia","austria","azerbaijan","bahamas","bahrain","bangkok","bangladesh","barcelona","beijing","beirut","belarus","belgium","belgrade","belize","bengaluru","berlin","bermuda","bolivia","boston","botswana","brasilia","brazil","brussels","bucharest","budapest","bulgaria","burundi","cairo","calgary","cambodia","cameroon","canada","canberra","canterbury","chad","chicago","chile","china","colombia","colombo","congo","copenhagen","croatia","cuba","cyprus","dallas","damascus","denmark","denver","detroit","dhaka","dubai","dublin","durban","ecuador","edinburgh","egypt","estonia","ethiopia","finland","florence","france","gabon","gambia","georgia","germany","ghana","gibraltar","glasgow","greece","greenland","grenada","guatemala","guinea","guyana","hanoi","harare","havana","hawaii","helsinki","honduras","hungary","iceland","india","indonesia","iran","iraq","ireland","israel","istanbul","italy","jamaica","japan","jakarta","jerusalem","jersey","jordan","kabul","kampala","kansas","karachi","kathmandu","kazakhstan","kenya","khartoum","kiev","kingston","kinshasa","korea","kosovo","kuwait","kyoto","lagos","lahore","latvia","lausanne","lebanon","leeds","liberia","libya","lima","lisbon","lithuania","liverpool","ljubljana","london","lyon","madagascar","madrid","malawi","malaysia","mali","malta","manchester","manila","marseille","mauritius","melbourne","memphis","mexico","miami","michigan","milan","minsk","monaco","mongolia","montreal","morocco","moscow","mozambique","mumbai","munich","myanmar","nairobi","naples","nashville","nepal","netherlands","nigeria","norway","nottingham","oman","osaka","oslo","ottawa","oxford","pakistan","palestine","panama","paris","perth","peru","philadelphia","philippines","phoenix","poland","porto","portugal","prague","pretoria","qatar","quebec","quito","rabat","riga","rio","riyadh","romania","rome","rotterdam","russia","rwanda","sacramento","sahara","salvador","samoa","seattle","senegal","seoul","serbia","seville","shanghai","singapore","slovakia","slovenia","sofia","somalia","spain","stockholm","strasbourg","sudan","suriname","sydney","syria","taipei","taiwan","tallinn","tanzania","tashkent","tbilisi","tehran","texas","thailand","tirana","tokyo","toronto","toulouse","tripoli","tunis","tunisia","turin","turkey","uganda","ukraine","ulaanbaatar","uruguay","valencia","vancouver","venice","venezuela","vienna","vietnam","vilnius","virginia","warsaw","washington","wellington","wuhan","xiamen","yemen","yokohama","zagreb","zambia","zimbabwe","zurich",
+  ]},
+  jobs: { icon: "💼", label: "JOBS", prompt: "Name a job or profession", words: [
+    "accountant","actor","actress","acrobat","administrator","adviser","agent","ambassador","analyst","announcer","anthropologist","archaeologist","architect","archivist","artist","astronaut","athlete","attendant","attorney","auctioneer","author","baker","banker","barber","bartender","biologist","blacksmith","bookkeeper","botanist","boxer","brewer","bricklayer","broker","builder","butcher","carpenter","cashier","caterer","chemist","chiropractor","cleaner","clerk","coach","cobbler","comedian","commander","conductor","constable","consultant","cook","cop","courier","curator","dancer","decorator","dentist","deputy","designer","detective","developer","dietitian","diplomat","director","diver","doctor","doorman","driver","drummer","ecologist","economist","editor","electrician","engineer","envoy","farmer","firefighter","fisherman","fitter","florist","forester","gardener","general","geologist","governor","guard","guide","hairdresser","handyman","historian","housekeeper","hunter","illustrator","inspector","instructor","interpreter","inventor","janitor","jeweler","journalist","judge","juggler","keeper","laborer","lawyer","lecturer","librarian","lifeguard","locksmith","lumberjack","machinist","magician","maid","manager","manufacturer","marine","marketer","mason","mathematician","mayor","mechanic","medic","merchant","messenger","midwife","miller","miner","minister","model","monk","musician","navigator","notary","nurse","officer","operator","optician","painter","paralegal","pathologist","pediatrician","pharmacist","philosopher","photographer","physician","physicist","physiotherapist","pilot","plumber","poet","policeman","politician","porter","postman","preacher","president","principal","printer","producer","professor","programmer","promoter","psychologist","publisher","quarryman","ranger","realtor","receptionist","referee","reporter","researcher","sailor","sculptor","secretary","senator","sheriff","singer","smith","soldier","solicitor","steward","student","surgeon","surveyor","tailor","teacher","technician","teller","therapist","trader","trainer","translator","treasurer","undertaker","usher","veterinarian","violinist","waiter","waitress","warden","warrior","watchman","welder","worker","writer","yeoman","zookeeper",
+  ]},
+  sports: { icon: "⚽", label: "SPORTS", prompt: "Name a sport or game", words: [
+    "aerobics","archery","athletics","badminton","baseball","basketball","biathlon","billiards","bobsleigh","bocce","bowling","boxing","canoeing","climbing","cricket","croquet","crossfit","curling","cycling","darts","decathlon","diving","dodgeball","equestrian","fencing","fishing","football","frisbee","golf","gymnastics","handball","hanggliding","hockey","hunting","hurdling","iceskating","judo","karate","kayaking","kickboxing","lacrosse","marathon","motocross","mountaineering","netball","orienteering","paintball","paragliding","parkour","polo","racquetball","rafting","rowing","rugby","running","sailing","scuba","shooting","skateboarding","skating","skiing","skydiving","snooker","snowboarding","soccer","softball","squash","surfing","swimming","taekwondo","tennis","trampoline","triathlon","ultimate","volleyball","wakeboarding","walking","waterpolo","weightlifting","windsurfing","wrestling","yoga","zumba",
+  ]},
+  home: { icon: "🏠", label: "THINGS AT HOME", prompt: "Name something found at home", words: [
+    "armchair","ashtray","backpack","bag","balcony","bandage","basket","bath","bathrobe","bathtub","bed","bedroom","bedsheet","blanket","blender","blind","book","bookshelf","bottle","bowl","box","broom","brush","bucket","bulb","bunk","cabinet","calendar","camera","candle","carpet","cart","casserole","catalog","ceiling","chair","chalk","charger","chessboard","chimney","clock","closet","clothes","coat","coffer","comb","comforter","computer","conditioner","cookbook","cooler","cord","couch","counter","coupon","cover","cup","cupboard","curtain","cushion","cutlery","deck","desk","detergent","diary","dishwasher","doll","door","doorbell","doormat","drawer","dresser","drill","dryer","dustpan","duvet","earphones","easel","envelope","eraser","fan","faucet","fence","fireplace","flashlight","floor","flowerpot","fork","frame","fridge","fryingpan","futon","garage","garden","gas","gate","gift","glass","glasses","globe","gloves","glue","grate","grill","hairbrush","hairdryer","hammer","hamper","hanger","hat","heater","helmet","hose","iron","jacket","jar","jewelry","kettle","key","keyboard","keychain","kite","knife","knob","lamp","lantern","laptop","laundry","lawnmower","ledger","lens","letter","lighter","linen","lock","luggage","magazine","magnet","mailbox","map","mask","mat","mattress","microwave","mirror","mop","mortar","mouse","mug","nail","napkin","needle","newspaper","notebook","oven","paint","painting","pan","paper","parasol","pen","pencil","perfume","phone","photo","picture","pillow","pin","pipe","pitcher","plant","plate","pliers","plug","pocket","poster","pot","printer","quilt","radio","rag","razor","receipt","refrigerator","remote","ribbon","ring","robe","rocker","rug","ruler","safe","saucepan","saucer","scale","scissors","scoop","screwdriver","scrubber","seat","shampoo","shelf","shield","shirt","shoes","shower","shutter","sink","skillet","slipper","soap","sofa","socks","spatula","speaker","sponge","spoon","spray","stapler","statue","stool","stove","straw","sweater","switch","table","tablecloth","tape","tapestry","teapot","telephone","television","thermometer","thermostat","thimble","thread","tissue","toaster","toilet","toothbrush","toothpaste","towel","toy","trashcan","tray","trousers","trunk","tub","umbrella","utensil","vacuum","vase","vest","wallet","wardrobe","washer","watch","window","wire","wrench","xylophone","yardstick","zipper",
+  ]},
+};
+
+/* ---------- start screen ---------- */
+function renderStart() {
+  $("best-start").textContent = state.best;
+  const chips = $("cat-chips");
+  chips.innerHTML = "";
+  for (const key of Object.keys(CATEGORIES)) {
+    const c = CATEGORIES[key];
+    const span = document.createElement("span");
+    span.className = "chip";
+    span.textContent = c.icon + " " + c.label + " · " + c.words.length + " words";
+    chips.appendChild(span);
+  }
+}
+
+/* ---------- deterministic screenshot states: ?shot=start|play|end ---------- */
+function applyShot() {
+  const q = new URLSearchParams(location.search).get("shot");
+  if (!q) return;
+  if (q === "play") {
+    state.screen = "play";
+    state.catKey = "animals";
+    state.chain = [
+      { word: "lion", pts: 40 }, { word: "newt", pts: 40 },
+      { word: "tiger", pts: 50 }, { word: "rat", pts: 30 }, { word: "tapir", pts: 50 },
+    ];
+    state.chain.forEach((e) => state.used.add(e.word));
+    state.score = 210; state.combo = 5; state.bestCombo = 5; // 40+40+50+30+50; mult ×2 after 5 in a row
+    state.lives = 3; state.skipsLeft = 2; state.linksInCat = 2;
+    state.timeLeft = 9; // frozen: no countdown in shot mode
+    show("play");
+    renderAll();
+    say("Nice! TAPIR +50", "good");
+    $("word-input").value = "rabbit";
+  } else if (q === "end") {
+    state.screen = "over";
+    state.score = 214; state.best = Math.max(state.best, 214);
+    state.chain = Array.from({ length: 12 }, (_, i) => ({ word: "word" + (i + 1), pts: 10 }));
+    show("over");
+    $("over-reason").textContent = "Out of lives — the chain ends here.";
+    $("stat-score").textContent = "214";
+    $("stat-words").textContent = "12";
+    $("stat-longest").textContent = "ELEPHANT";
+    $("stat-streak").textContent = "×3";
+    $("newbest").classList.remove("hidden");
+    $("best-over").textContent = state.best;
+  }
+  // "start" is the default screen; nothing extra to do.
+}
+
+renderStart();
+applyShot();
+</script>
+</body>
+</html>
