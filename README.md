@@ -26,20 +26,40 @@ Example chain — ANIMALS: `LION → NEWT → TIGER → RAT → TAPIR`
 | Rule | Detail |
 |---|---|
 | **Link** | Type a word in the current category starting with the last letter of the previous word. |
-| **Category shift** | Every 3 links the category changes (6 categories, 1,235 words in all). |
-| **Timer** | 15 seconds per word. A timeout costs a life. |
-| **Lives** | 3. A wrong word, a repeat, or a timeout costs one. |
-| **Score** | Word length × 10 × streak multiplier (×2 after 5 in a row, ×3 after 10…). |
+| **Category shift** | Every 3 links the category changes (6 categories, 1,302 words in all — all common nouns, no proper nouns). The next category is previewed so you can plan ahead. |
+| **Timer** | 15 seconds per word, tightening to 13s after 5 links, 11s after 10, 9s after 15. A timeout costs a life. |
+| **Lives** | 3. A wrong word, a repeat, or a timeout costs one. Every rejection names its exact reason. |
+| **Score** | Word length × 10 × streak multiplier (×2 after 5 in a row, ×3 after 10…), with the breakdown shown on every word. **RARE** starters (Q J X Z) score double, 8+ letter words earn +20. |
 | **HINT** | Reveals a valid word (−10 pts). |
 | **SKIP** | Changes the required letter (3 per game). |
 
 If no word in the current category starts with the required letter, the game
 shifts the category for you — you never lose to a dead end you did not cause.
 
+## How it is built
+
+The game is split into files with one clear job each, so the structure
+reads at a glance:
+
+| File | Job |
+|---|---|
+| `game/index.html` | Shell, styling and the three screens (start / play / end) |
+| `game/src/words.js` | The vocabulary — 6 categories, 1,302 words |
+| `game/src/rules.js` | Link validation, scoring, bonuses, timer curve |
+| `game/src/state.js` | The state machine: score, lives, streak, rotation, dead ends |
+| `game/src/render.js` | Everything on screen, from state |
+| `game/src/sound.js` | Tiny WebAudio bleeps, no audio files |
+| `game/src/shots.js` | Deterministic demo states for the screenshots |
+| `game/src/main.js` | Wiring: events, timer loop, keyboard, `?shot=` states |
+
+No build step, no dependencies, no network requests. Plain classic
+`<script>` files, so it opens from `file://` as well as from any static
+server.
+
 ## How to run
 
-No build step, no dependencies, no network requests. The whole game is one
-self-contained file, `game/index.html`.
+No build step, no dependencies, no network requests. The whole game is the
+files under `game/` (see "How it is built" above).
 
 ```bash
 # Option 1 — just open it
@@ -72,11 +92,12 @@ Real renders of the game's own code in headless Chromium at 1280×800:
 | Shot | What it shows |
 |---|---|
 | `1-start.jpg` | Title + how-to-play panel with the rules and an example chain |
-| `2-play.jpg` | A round in progress: score, streak, lives, category, timer, typed word, chain log |
-| `3-end.jpg` | Game over: final score, words linked, longest word, best streak |
+| `2-play.jpg` | A round in progress: score, streak, lives, category, timer, typed word, chain log, points breakdown |
+| `3-end.jpg` | Game over: final score, words linked, longest word, best streak, rank title, chain recap |
+| `4-switch.jpg` | The category-switch moment: new category banner, fresh required letter |
 
-Deterministic states are available with `?shot=start`, `?shot=play` and
-`?shot=end` (frozen demo states for screenshots).
+Deterministic states are available with `?shot=start`, `?shot=play`,
+`?shot=switch` and `?shot=end` (frozen demo states for screenshots).
 
 ## Built by
 
